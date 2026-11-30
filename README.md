@@ -1,5 +1,4 @@
 # BELEN
-
 **Boost Enhance Limits to Expose Negations**
 
 A small language model that is not a transformer stack with a new coat of paint. It is a neuron drawn on paper, turned into code, and opened so other people can break it, fix it and grow it.
@@ -8,62 +7,49 @@ A small language model that is not a transformer stack with a new coat of paint.
 
 ---
 
-## 🗂️ What each file does
+## 📊 First results on A100
 
-**Entry point**
+Four arms, **one factor per arm**, the same seed (42), data and schedule: 6500 steps, 426M tokens of FineWeb with the 1024 token vocabulary, about 104M parameters, one A100 80 GB. TTT off during training and validation. The full logs live in the notebook of the `Colab` branch. Dopamine and ACH are the two earlier versions, see **Where it comes from**.
 
-| File | What it does |
-|---|---|
-| `train_belen.py` | Trains the model. `--selftest` runs the CPU checks, `--params` prints the parameter budget. The evaluation tools also load this file to reach the model. |
+| Arm | Phase 3 | Geometry | val_bpb | Time |
+|---|---|---|---|---|
+| geometry | views | on | **1.2210** | 164 min |
+| base | views | off | 1.2214 | 113 min |
+| ach_geometry | ach | on | 1.2237 | 163 min |
+| ach | ach | off | 1.2254 | 112 min |
 
-**`belen/`: the model**
+**The four arms are tied.** The spread is 0.0044 bpb with a single seed. Two runs of the base arm with the same seed already differ by 0.0002, and the difference between seeds will be larger. No arm wins yet. The one clear fact is that **geometry costs about 45% more time for 0.0004 bpb**.
 
-| File | What it does |
-|---|---|
-| `config.py` | Every knob of the model, read from environment variables. `LEGACY=1` brings back the behavior from before the audit, switch by switch. |
-| `layers.py` | The shared bricks: RMSNorm, linear layers, rotary positions, grouped attention and the MLP. |
-| `dendrite.py` | Phase 1, experience. Three receptive fields (local, mid, global) read the same input in parallel, and each one has plastic prototypes that recall what it has seen before. |
-| `geometry.py` | Optional shape for the dendrites. Each field gets its own L/R axes, a metric, a projection and a geodesic transport, so the shape of a dendrite depends on where the information sits. |
-| `resonance.py` | Phase 1.75, emergent memory. A ring of past states of the Soma. It has no trainable parameters, it only keeps the trace of what already flowed. |
-| `perception.py` | Phase 1.5, perception. Cross attention between what is happening now (the dendrites) and what already happened (the memory). Its output only exists when both meet. |
-| `soma.py` | Phase 2, the medium. Attention and MLP blocks with a highway back to the embedding. It holds the flow without deciding it. |
-| `axon.py` | Phase 3, selective transmission. Reads the last Soma layers as views and measures, token by token, how polarized they are. |
-| `quarks.py` | The six polarization metrics (Down, Strange, Up, Charm, Top, Bottom) that summarize those views. |
-| `cholinergic_gate.py` | Alternative Phase 3. A per token gate driven by how incoherent the trajectory is across layers, standardized online and without dead edges. |
-| `molecule_gate.py` | A low rank correction of the logits, weighted by the stress signal that Phase 3 sends. Think before speaking. |
-| `pfv_monitor.py` | Polarization from Views as an internal observer: polarization, its velocity and its acceleration over a set of realizations. It also gives the loss for test time training. |
-| `ttt_iso.py` | Score first test time training. After a chunk is graded, only the perception agent adapts, guided by isomeric coherence, never by the targets. |
-| `model.py` | Assembles the phases into BELEN and decides which Phase 3 and which dendrite are active. |
-| `optim.py` | Muon for matrices, Lion for embeddings, AdamW for scalars and geometry, and the learning rate schedule. |
-| `data.py` | Reads token shards, builds the validation set and the byte tables used to report bits per byte. |
-| `train.py` | The training loop: logging, checkpoints, resume, and an ablation report at the end. |
-| `evaluate.py` | Validation in bits per byte, with the memory isolated so that measuring does not change what is measured. |
-| `checkpoint.py` | Saves raw weights with their hyperparameters and run metadata. |
-| `compress.py` | Measures the compressed size of the model (int8 and low rank SVD) and distills the final memory. |
-| `selftest.py` | CPU checks of shapes, causality, determinism, gradients, optimizer coverage and checkpoints. |
-| `__main__.py` | Lets you run the package with `python -m belen`. |
+### 🔍 What the diagnostics show
 
-**`docs/origin.jpg`**: the sheet of paper where it started.
+- ⚠️ **TTT-Iso breaks the model.** With the same weights, turning it on raises the validation loss from about 2.03 to between 3.67 and 4.54 in all four arms. **It is now off by default** (`TTT_ENABLED=0`). Turn it on only to study it.
+- **The gates learned to switch off their own dynamics.** In all four arms the sensitivity k went from 2.00 down to 0.50, the floor of `0.5 + 7.5·σ(ρ_k)`, and in the ach arms θ ended at +3.00. With k at the floor, a ρ near 0.50 carries no information. The gradient prefers a gate that does not react, the same pattern that showed up in ACH v0.3.
+- **Removing the axon measures a scale shock, not information.** In views the loss jumps +2.1 to +2.2 without the axon, in ach it moves less than +0.01. In views the mask scales h by about 0.42 and the model learned with that scale, so taking it away changes the size of the logits. The fair test is a mask fixed at its mean.
+- **The memory behaves like a fixed bias.** Freezing it changes nothing (Δ 0.0000 in all four arms), setting it to zero costs +0.03 to +0.11, and the probe sheet marks the `percept` flow as dead because its states do not change with the text. The fair test is a perceptual flow fixed at its mean.
+- `slot_norm std 0.0000` is not a collapse. RMSNorm without weight gives every slot a norm of √768 = 27.7128.
+- **The 16 MB artifact is not validated yet.** `compress.py` measures sizes, but there is no code to load the compressed model back and score it. Until then the numbers above belong to the raw weights, and they do not compare with the Parameter Golf score of Dopamine, which is measured after that round trip.
 
-**`requirements.txt`**: the Python packages the model needs.
+### 🧭 Next steps
 
-**Colab notebook**: lives in the `Colab` branch as `BELEN_Colab.ipynb` ([open it in Colab](https://colab.research.google.com/github/Jaime2pb3/BELEN_LM/blob/Colab/BELEN_Colab.ipynb)). It pulls the code from this repository, never from Drive.
+1. Load the compressed artifact back and score it.
+2. The two fair ablations: mask fixed at its mean, perceptual flow fixed at its mean.
+3. Three seeds per arm, plus a plain transformer of the same size and the same tokens as the control.
 
-**`eval_pii/`**: a measuring bench for partial PII leaks, wired to the model. It has its own [README](eval_pii/README.md).
+---
 
-**`tools/`**
+## ✅ What is known and what is not
 
-| File | What it does |
-|---|---|
-| `ab_runs.py` | Paired runs that change one factor at a time with the same seed, data and schedule. |
-| `calibrate_geometry.py` | Calibrates the L/R axes of the geometric dendrite from real neutral, left and right samples. |
+Verified on CPU:
 
-**`tests/`**
+- With geometry off and Phase 3 in `views`, BELEN matches the audited version in parameters, layout and training losses.
+- All six combinations of Phase 3 and geometry train, receive gradients in their new parts, save and load exactly.
+- In `views` and `ach` mode, evaluation is causal and deterministic.
 
-| File | What it does |
-|---|---|
-| `test_regression.py` | With the new parts switched off, BELEN must match the audited reference: same parameters, same layout, same training losses. |
-| `test_ach_and_geometry.py` | All six combinations of Phase 3 and geometry: they train, they get gradients, they save and load, and evaluation stays causal and deterministic. |
+Known caveats:
+
+- **The geometry is not causal until its centers are initialized.** That happens on the first training step. A freshly built model with geometry on is not causal.
+- **The cholinergic gate standardizes its signal with batch statistics during training**, the same way BatchNorm does. In evaluation it uses running statistics and is causal.
+- **The A100 numbers come from a single seed**, and there is no plain transformer control yet. Whether BELEN learns better than a transformer of the same size is still an open question.
 
 ---
 
@@ -72,7 +58,8 @@ A small language model that is not a transformer stack with a new coat of paint.
 It started as a sheet of paper in March 2026, a neuron drawn by hand with a few lines written under it.
 
 <p align="center"><img src="docs/origin.jpg" width="420" alt="The first sketch of the model, March 2026"></p>
- That sheet said that dendrites allow semantic plasticity by creating branches, swapping them or erasing them. That a factor of activity could be replicated when a similar situation comes back, fully or partially, because it is something already known. That the shape of the dendrites is not random, it depends on where the information sits in the abstract. And that information is not wasted, it is channeled to the right place and context.
+
+That sheet said that dendrites allow semantic plasticity by creating branches, swapping them or erasing them. That a factor of activity could be replicated when a similar situation comes back, fully or partially, because it is something already known. That the shape of the dendrites is not random, it depends on where the information sits in the abstract. And that information is not wasted, it is channeled to the right place and context.
 
 BELEN is that sheet, taken as literally as code allows.
 
@@ -135,49 +122,62 @@ One factor per arm, the same seed, data and schedule. Each run ends with an abla
 
 ---
 
-## 📊 First results on A100
+## 🗂️ What each file does
 
-Four arms, **one factor per arm**, the same seed (42), data and schedule: 6500 steps, 426M tokens of FineWeb with the 1024 token vocabulary, about 104M parameters, one A100 80 GB. TTT off during training and validation. The full logs live in the notebook of the `Colab` branch.
+**Entry point**
 
-| Arm | Phase 3 | Geometry | val_bpb | Time |
-|---|---|---|---|---|
-| geometry | views | on | **1.2210** | 164 min |
-| base | views | off | 1.2214 | 113 min |
-| ach_geometry | ach | on | 1.2237 | 163 min |
-| ach | ach | off | 1.2254 | 112 min |
+| File | What it does |
+|---|---|
+| `train_belen.py` | Trains the model. `--selftest` runs the CPU checks, `--params` prints the parameter budget. The evaluation tools also load this file to reach the model. |
 
-**The four arms are tied.** The spread is 0.0044 bpb with a single seed. Two runs of the base arm with the same seed already differ by 0.0002, and the difference between seeds will be larger. No arm wins yet. The one clear fact is that **geometry costs about 45% more time for 0.0004 bpb**.
+**`belen/`: the model**
 
-### 🔍 What the diagnostics show
+| File | What it does |
+|---|---|
+| `config.py` | Every knob of the model, read from environment variables. `LEGACY=1` brings back the behavior from before the audit, switch by switch. |
+| `layers.py` | The shared bricks: RMSNorm, linear layers, rotary positions, grouped attention and the MLP. |
+| `dendrite.py` | Phase 1, experience. Three receptive fields (local, mid, global) read the same input in parallel, and each one has plastic prototypes that recall what it has seen before. |
+| `geometry.py` | Optional shape for the dendrites. Each field gets its own L/R axes, a metric, a projection and a geodesic transport, so the shape of a dendrite depends on where the information sits. |
+| `resonance.py` | Phase 1.75, emergent memory. A ring of past states of the Soma. It has no trainable parameters, it only keeps the trace of what already flowed. |
+| `perception.py` | Phase 1.5, perception. Cross attention between what is happening now (the dendrites) and what already happened (the memory). Its output only exists when both meet. |
+| `soma.py` | Phase 2, the medium. Attention and MLP blocks with a highway back to the embedding. It holds the flow without deciding it. |
+| `axon.py` | Phase 3, selective transmission. Reads the last Soma layers as views and measures, token by token, how polarized they are. |
+| `quarks.py` | The six polarization metrics (Down, Strange, Up, Charm, Top, Bottom) that summarize those views. |
+| `cholinergic_gate.py` | Alternative Phase 3. A per token gate driven by how incoherent the trajectory is across layers, standardized online and without dead edges. |
+| `molecule_gate.py` | A low rank correction of the logits, weighted by the stress signal that Phase 3 sends. Think before speaking. |
+| `pfv_monitor.py` | Polarization from Views as an internal observer: polarization, its velocity and its acceleration over a set of realizations. It also gives the loss for test time training. |
+| `ttt_iso.py` | Score first test time training. After a chunk is graded, only the perception agent adapts, guided by isomeric coherence, never by the targets. |
+| `model.py` | Assembles the phases into BELEN and decides which Phase 3 and which dendrite are active. |
+| `optim.py` | Muon for matrices, Lion for embeddings, AdamW for scalars and geometry, and the learning rate schedule. |
+| `data.py` | Reads token shards, builds the validation set and the byte tables used to report bits per byte. |
+| `train.py` | The training loop: logging, checkpoints, resume, and an ablation report at the end. |
+| `evaluate.py` | Validation in bits per byte, with the memory isolated so that measuring does not change what is measured. |
+| `checkpoint.py` | Saves raw weights with their hyperparameters and run metadata. |
+| `compress.py` | Measures the compressed size of the model (int8 and low rank SVD) and distills the final memory. |
+| `selftest.py` | CPU checks of shapes, causality, determinism, gradients, optimizer coverage and checkpoints. |
+| `__main__.py` | Lets you run the package with `python -m belen`. |
 
-- ⚠️ **TTT-Iso breaks the model.** With the same weights, turning it on raises the validation loss from about 2.03 to between 3.67 and 4.54 in all four arms. **It is now off by default** (`TTT_ENABLED=0`). Turn it on only to study it.
-- **The gates learned to switch off their own dynamics.** In all four arms the sensitivity k went from 2.00 down to 0.50, the floor of `0.5 + 7.5·σ(ρ_k)`, and in the ach arms θ ended at +3.00. With k at the floor, a ρ near 0.50 carries no information. The gradient prefers a gate that does not react, the same pattern that showed up in ACH v0.3.
-- **Removing the axon measures a scale shock, not information.** In views the loss jumps +2.1 to +2.2 without the axon, in ach it moves less than +0.01. In views the mask scales h by about 0.42 and the model learned with that scale, so taking it away changes the size of the logits. The fair test is a mask fixed at its mean.
-- **The memory behaves like a fixed bias.** Freezing it changes nothing (Δ 0.0000 in all four arms), setting it to zero costs +0.03 to +0.11, and the probe sheet marks the `percept` flow as dead because its states do not change with the text. The fair test is a perceptual flow fixed at its mean.
-- `slot_norm std 0.0000` is not a collapse. RMSNorm without weight gives every slot a norm of √768 = 27.7128.
-- **The 16 MB artifact is not validated yet.** `compress.py` measures sizes, but there is no code to load the compressed model back and score it. Until then the numbers above belong to the raw weights, and they do not compare with the Parameter Golf score of Dopamine, which is measured after that round trip.
+**`docs/origin.jpg`**: the sheet of paper where it started.
 
-### 🧭 Next steps
+**`requirements.txt`**: the Python packages the model needs.
 
-1. Load the compressed artifact back and score it.
-2. The two fair ablations: mask fixed at its mean, perceptual flow fixed at its mean.
-3. Three seeds per arm, plus a plain transformer of the same size and the same tokens as the control.
+**Colab notebook**: lives in the `Colab` branch as `BELEN_Colab.ipynb` ([open it in Colab](https://colab.research.google.com/github/Jaime2pb3/BELEN_LM/blob/Colab/BELEN_Colab.ipynb)). It pulls the code from this repository, never from Drive.
 
----
+**`eval_pii/`**: a measuring bench for partial PII leaks, wired to the model. It has its own [README](eval_pii/README.md).
 
-## ✅ What is known and what is not
+**`tools/`**
 
-Verified on CPU:
+| File | What it does |
+|---|---|
+| `ab_runs.py` | Paired runs that change one factor at a time with the same seed, data and schedule. |
+| `calibrate_geometry.py` | Calibrates the L/R axes of the geometric dendrite from real neutral, left and right samples. |
 
-- With geometry off and Phase 3 in `views`, BELEN matches the audited version in parameters, layout and training losses.
-- All six combinations of Phase 3 and geometry train, receive gradients in their new parts, save and load exactly.
-- In `views` and `ach` mode, evaluation is causal and deterministic.
+**`tests/`**
 
-Known caveats:
-
-- **The geometry is not causal until its centers are initialized.** That happens on the first training step. A freshly built model with geometry on is not causal.
-- **The cholinergic gate standardizes its signal with batch statistics during training**, the same way BatchNorm does. In evaluation it uses running statistics and is causal.
-- **The A100 numbers come from a single seed**, and there is no plain transformer control yet. Whether BELEN learns better than a transformer of the same size is still an open question.
+| File | What it does |
+|---|---|
+| `test_regression.py` | With the new parts switched off, BELEN must match the audited reference: same parameters, same layout, same training losses. |
+| `test_ach_and_geometry.py` | All six combinations of Phase 3 and geometry: they train, they get gradients, they save and load, and evaluation stays causal and deterministic. |
 
 ---
 
