@@ -102,7 +102,7 @@ class Hyperparameters:
     resonance_mem_span = int(os.environ.get("RESONANCE_MEM_SPAN", 8))
     perception_heads = int(os.environ.get("PERCEPTION_HEADS", 12))
     percept_norm = int(switch("PERCEPT_NORM", "0", "1"))
-    ttt_enabled = int(os.environ.get("TTT_ENABLED", 1))
+    ttt_enabled = int(os.environ.get("TTT_ENABLED", 0))
     ttt_inner_steps = int(os.environ.get("TTT_INNER_STEPS", 3))
     ttt_lr = float(os.environ.get("TTT_LR", 0.0005))
     ttt_beta = float(os.environ.get("TTT_BETA", 0.1))

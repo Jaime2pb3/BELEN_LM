@@ -8,7 +8,7 @@ A small language model that is not a transformer stack with a new coat of paint.
 
 ---
 
-## What each file does
+## 🗂️ What each file does
 
 **Entry point**
 
@@ -67,7 +67,7 @@ A small language model that is not a transformer stack with a new coat of paint.
 
 ---
 
-## Where it comes from
+## 📜 Where it comes from
 
 It started as a sheet of paper in March 2026, a neuron drawn by hand with a few lines written under it.
 
@@ -92,7 +92,7 @@ The name of the first version was Dopamine. It was built in three days for the O
 
 ---
 
-## How to run it
+## ⚙️ How to run it
 
 Requirements: Python 3.10 or newer, PyTorch 2.5 or newer, numpy and sentencepiece (`pip install -r requirements.txt`). Training needs a GPU. The checks run on CPU.
 
@@ -119,7 +119,7 @@ The default size is about 104M parameters: 14 Soma blocks of width 768, 12 heads
 |---|---|---|
 | `AXON_MODE` | `views` (default), `ach`, `noise` | Which Phase 3 transmits. `noise` is the old axon and is not causal, keep it only for comparison. |
 | `GEOMETRIC_DENDRITE` | `0` (default), `1` | Turns on the geometry of the dendrites, with its own optimizer (`GEO_LR`, `GEO_WD`). |
-| `TTT_ENABLED` | `1` (default), `0` | Score first test time training during validation. |
+| `TTT_ENABLED` | `0` (default), `1` | Score first test time training during validation. **Off by default**: in the first A100 runs it broke the model (see results). |
 | `LEGACY` | `0` (default), `1` | Brings back the behavior from before the audit. |
 | `ACH_THETA` | default `0.0` | The threshold of the cholinergic gate, measured in standard deviations of its signal and not in raw units. |
 
@@ -135,7 +135,37 @@ One factor per arm, the same seed, data and schedule. Each run ends with an abla
 
 ---
 
-## What is known and what is not
+## 📊 First results on A100
+
+Four arms, **one factor per arm**, the same seed (42), data and schedule: 6500 steps, 426M tokens of FineWeb with the 1024 token vocabulary, about 104M parameters, one A100 80 GB. TTT off during training and validation. The full logs live in the notebook of the `Colab` branch.
+
+| Arm | Phase 3 | Geometry | val_bpb | Time |
+|---|---|---|---|---|
+| geometry | views | on | **1.2210** | 164 min |
+| base | views | off | 1.2214 | 113 min |
+| ach_geometry | ach | on | 1.2237 | 163 min |
+| ach | ach | off | 1.2254 | 112 min |
+
+**The four arms are tied.** The spread is 0.0044 bpb with a single seed. Two runs of the base arm with the same seed already differ by 0.0002, and the difference between seeds will be larger. No arm wins yet. The one clear fact is that **geometry costs about 45% more time for 0.0004 bpb**.
+
+### 🔍 What the diagnostics show
+
+- ⚠️ **TTT-Iso breaks the model.** With the same weights, turning it on raises the validation loss from about 2.03 to between 3.67 and 4.54 in all four arms. **It is now off by default** (`TTT_ENABLED=0`). Turn it on only to study it.
+- **The gates learned to switch off their own dynamics.** In all four arms the sensitivity k went from 2.00 down to 0.50, the floor of `0.5 + 7.5·σ(ρ_k)`, and in the ach arms θ ended at +3.00. With k at the floor, a ρ near 0.50 carries no information. The gradient prefers a gate that does not react, the same pattern that showed up in ACH v0.3.
+- **Removing the axon measures a scale shock, not information.** In views the loss jumps +2.1 to +2.2 without the axon, in ach it moves less than +0.01. In views the mask scales h by about 0.42 and the model learned with that scale, so taking it away changes the size of the logits. The fair test is a mask fixed at its mean.
+- **The memory behaves like a fixed bias.** Freezing it changes nothing (Δ 0.0000 in all four arms), setting it to zero costs +0.03 to +0.11, and the probe sheet marks the `percept` flow as dead because its states do not change with the text. The fair test is a perceptual flow fixed at its mean.
+- `slot_norm std 0.0000` is not a collapse. RMSNorm without weight gives every slot a norm of √768 = 27.7128.
+- **The 16 MB artifact is not validated yet.** `compress.py` measures sizes, but there is no code to load the compressed model back and score it. Until then the numbers above belong to the raw weights, and they do not compare with the Parameter Golf score of Dopamine, which is measured after that round trip.
+
+### 🧭 Next steps
+
+1. Load the compressed artifact back and score it.
+2. The two fair ablations: mask fixed at its mean, perceptual flow fixed at its mean.
+3. Three seeds per arm, plus a plain transformer of the same size and the same tokens as the control.
+
+---
+
+## ✅ What is known and what is not
 
 Verified on CPU:
 
@@ -147,11 +177,11 @@ Known caveats:
 
 - **The geometry is not causal until its centers are initialized.** That happens on the first training step. A freshly built model with geometry on is not causal.
 - **The cholinergic gate standardizes its signal with batch statistics during training**, the same way BatchNorm does. In evaluation it uses running statistics and is causal.
-- **There are no performance numbers for BELEN yet.** Everything above checks that the machine works. Whether it learns better than a plain transformer of the same size is the question the first A100 runs have to answer.
+- **The A100 numbers come from a single seed**, and there is no plain transformer control yet. Whether BELEN learns better than a transformer of the same size is still an open question.
 
 ---
 
-## How we work here
+## 🤝 How we work here
 
 A result is only a result once it survives a check that could have failed. Everything else is a claim, a hypothesis, noise or perception.
 
