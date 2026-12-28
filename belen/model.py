@@ -83,8 +83,9 @@ class Belen(nn.Module):
         self.pop_layers = self._parse_pop_layers(args) if self.pop_enabled else set()
         self.pop_adaptive = self.pop_enabled and args.pop_mode == "adaptive"
         if self.pop_enabled:
+            self.pop_branch_in = args.pop_branch_in or max(1, d // 8)
             self.pop_neurons = args.pop_neurons or match_neurons(
-                d, args.mlp_mult, args.pop_branches, args.pop_branch_in, args.pop_dmax
+                d, args.mlp_mult, args.pop_branches, self.pop_branch_in, args.pop_dmax
             )
         self.blocks = nn.ModuleList(
             [
@@ -170,7 +171,7 @@ class Belen(nn.Module):
             dim=args.model_dim,
             n_neurons=self.pop_neurons,
             n_branches=args.pop_branches,
-            branch_in=args.pop_branch_in,
+            branch_in=self.pop_branch_in,
             d_max=args.pop_dmax,
             mode=args.pop_mode,
             active_frac=args.pop_active,

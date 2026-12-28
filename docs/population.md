@@ -6,7 +6,7 @@ Until now BELEN had one dendrite, at the input, and after it 14 blocks of a regu
 
 ## One neuron
 
-- **Branches.** Each neuron has `POP_BRANCHES` branches. Each branch reads a fixed random subset of `POP_BRANCH_IN` input dims, not the whole vector, so the branches can specialize. A branch gives one potential, `relu(w · x_subset)²`, the same nonlinearity as the MLP it replaces.
+- **Branches.** Each neuron has `POP_BRANCHES` branches. Each branch reads a fixed random subset of `POP_BRANCH_IN` input dims (0, the default, means one eighth of `MODEL_DIM`: 96 at 768), not the whole vector, so the branches can specialize. A branch gives one potential, `relu(w · x_subset)²`, the same nonlinearity as the MLP it replaces.
 - **Soma.** It integrates the open branches into a small vector of at most `POP_DMAX` dims.
 - **Axon.** It writes that vector back to the residual stream.
 - **Firing.** Only `POP_ACTIVE` of the neurons fire per token, the ones with the strongest soma. With 1216 neurons and 5% that is 61 neurons per token, and the number of possible patterns is C(1216, 61), around 10^104.
@@ -50,6 +50,7 @@ Commit e64d58c as the base, the tests of main were green before the change and a
 - **Output scale at init.** The population writes about 2.9× the RMS of the MLP it replaces (0.67 against 0.24 per block at full size). The loss at init stays sane (5.75 against 5.22 on the same text), `mlp_scale` is learnable and can absorb it, but it is not matched.
 - **Jumps.** Choosing the top k is discontinuous. With the resonance memory alive between two calls, the logits move about 37 times more with the population than without it (3.3e-3 against 9.0e-5). With the memory frozen both are exactly deterministic.
 - **Fixed bug: the balance loss was k times too large.** Its routing fractions summed to k instead of 1, so it was about 90 per block instead of about 1, and at full size it added 12.5 to a language loss of 5.7. Found in the first GPU preflight (loss 20.10 at step 0 against 6.94 for `base`), see `findings/pop_balance_scale_bug.py`. It now divides by k and has its own sabotage check.
+- **Artifact size.** `compress.py` runs with the population, but the compressed model at full size is 29.3 MB against 11.3 MB for `base`, above the 16 MB of Parameter Golf. Most of it is the fixed branch indices (26.1 MB raw as int16). Regenerating them from the seed would remove them from the artifact, not done yet.
 - **The zones start neutral.** `b_n` starts at 0, so the plane and the angles get no gradient on the first step, they get it from the second. See `findings/pop_adaptive_zone_grad_at_init.py`.
 - **The test that matters for `adaptive`**: `difficulty_correlation` between branches per token and loss per token must come out clearly positive on real text. If it does not, the bpb could improve for some other reason and the idea would not be what is working.
 
@@ -57,5 +58,7 @@ Commit e64d58c as the base, the tests of main were green before the change and a
 
 ```bash
 python tests/test_population.py
+python tests/test_pop_difficulty.py
+python tools/pop_difficulty.py --ckpt run_raw.pt --val path/fineweb_val_000000.bin
 python tools/ab_runs.py --arms base pop_fixed pop_learned pop_adaptive --seeds 42 43 44
 ```

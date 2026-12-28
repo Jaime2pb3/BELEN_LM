@@ -115,7 +115,10 @@ class NeuronPopulation(nn.Module):
         NB = n_neurons * n_branches
         g = torch.Generator().manual_seed(int(seed))
         idx = torch.rand(NB, dim, generator=g).argsort(dim=1)[:, :branch_in].sort(dim=1).values
-        self.register_buffer("branch_idx", idx, persistent=True)
+        if dim > 32767:
+            raise ValueError("MODEL_DIM above 32767 does not fit the int16 branch indices")
+        # int16 is enough for any input dim here and takes a quarter of int64 in the checkpoint
+        self.register_buffer("branch_idx", idx.to(torch.int16), persistent=True)
 
         bound = 1.0 / math.sqrt(branch_in)
         self.w_in = nn.Parameter(torch.empty(NB, branch_in).uniform_(-bound, bound))
@@ -186,7 +189,7 @@ class NeuronPopulation(nn.Module):
         x2 = x.reshape(-1, D)
         M = x2.size(0)
 
-        W = torch.zeros(N * Bb, D, device=x.device, dtype=dtype).scatter(1, self.branch_idx, self.w_in.to(dtype))
+        W = torch.zeros(N * Bb, D, device=x.device, dtype=dtype).scatter(1, self.branch_idx.long(), self.w_in.to(dtype))
         p = torch.relu(F.linear(x2, W)).square().reshape(M, N, Bb)
 
         budget_term = x.new_zeros((), dtype=torch.float32)

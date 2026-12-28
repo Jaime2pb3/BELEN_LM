@@ -99,7 +99,7 @@ class Hyperparameters:
     pop_mode = os.environ.get("POP_MODE", "fixed")
     pop_neurons = int(os.environ.get("POP_NEURONS", 0))
     pop_branches = int(os.environ.get("POP_BRANCHES", 8))
-    pop_branch_in = int(os.environ.get("POP_BRANCH_IN", 96))
+    pop_branch_in = int(os.environ.get("POP_BRANCH_IN", 0))  # 0 = MODEL_DIM // 8
     pop_dmax = int(os.environ.get("POP_DMAX", 4))
     pop_active = float(os.environ.get("POP_ACTIVE", 0.05))
     pop_budget = float(os.environ.get("POP_BUDGET", 0.5))
