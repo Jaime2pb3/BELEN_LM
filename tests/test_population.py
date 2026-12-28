@@ -234,6 +234,20 @@ def main() -> int:
     dead = alive_after(pop)
     expect_red("half of the neurons killed", dead > 0.9, f"alive {dead:.2f}")
 
+    # 6b. balance loss has the right size, and its alarm
+    def balance_value(pop):
+        pop.train()
+        pop(torch.randn(4, 16, pop.dim, generator=torch.Generator().manual_seed(0)), torch.rand(4, 16))
+        return pop.aux_losses()[0].item()
+
+    torch.manual_seed(0)
+    pop = NeuronPopulation(dim=32, n_neurons=64, n_branches=8, branch_in=8, d_max=4, mode="fixed", active_frac=0.1)
+    val = balance_value(pop)
+    check("balance loss near 1 with a spread population", 0.9 < val < 2.0, f"value {val:.2f}, k={pop.k}")
+    pop.balance_loss = lambda frac, strength: pop.n_neurons * (frac.detach() * torch.softmax(strength / (strength.mean(-1, keepdim=True) + 1e-6), dim=-1).mean(0)).sum()
+    val = balance_value(pop)
+    expect_red("balance loss without dividing by k", 0.9 < val < 2.0, f"value {val:.2f}")
+
     # 7. branch budget and its alarm
     reached = budget_moves(1.0)
     check("budget pulls branch count to target 0.25", abs(reached - 0.25) < 0.05, f"reached {reached:.3f}")

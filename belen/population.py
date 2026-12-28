@@ -218,9 +218,7 @@ class NeuronPopulation(nn.Module):
 
         if self.training:
             frac = sel.float().mean(0)
-            prob = torch.softmax(strength / (strength.mean(-1, keepdim=True) + 1e-6), dim=-1).mean(0)
-            balance = N * (frac.detach() * prob).sum()
-            self._aux = (balance, budget_term)
+            self._aux = (self.balance_loss(frac, strength), budget_term)
             with torch.no_grad():
                 self.fire_ema.mul_(self.alive_momentum).add_((1.0 - self.alive_momentum) * frac)
         else:
@@ -238,6 +236,17 @@ class NeuronPopulation(nn.Module):
         return out.reshape(B, T, D)
 
     # ---------- losses and diagnostics ----------
+
+    def balance_loss(self, frac: Tensor, strength: Tensor) -> Tensor:
+        """Load balancing loss of Switch Transformers adapted to k winners.
+
+        frac is the fraction of tokens where each neuron fired and sums to k, so it is
+        divided by k to sum to 1, like the routing fraction of Switch. With an even spread
+        the loss is 1, and it grows as a few neurons take the tokens.
+        """
+        share = frac.detach() / self.k
+        prob = torch.softmax(strength / (strength.mean(-1, keepdim=True) + 1e-6), dim=-1).mean(0)
+        return self.n_neurons * (share * prob).sum()
 
     def aux_losses(self) -> tuple[Tensor, Tensor]:
         if self._aux is None:
