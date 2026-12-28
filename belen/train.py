@@ -360,11 +360,23 @@ def main() -> None:
                     pm = pfv["plastic_mid"]
                     pg = pfv["plastic_global"]
                     pfv_info = f"  PfV[res:P={r['P_t'].item():.3f},ΔP={r['delta_P'].item():+.3f},iso={int(r['n_isomers'].item())},ε={r['epsilon'].item():.3f}] [den:L={pl['P_t'].item():.2f}/M={pm['P_t'].item():.2f}/G={pg['P_t'].item():.2f}]"
+            pop_info = ""
+            if base_model.pop_enabled:
+                snaps = list(base_model.population_snapshot().values())
+                if snaps:
+                    alive = sum(sn["alive_frac"] for sn in snaps) / len(snaps)
+                    worst = min(sn["alive_frac"] for sn in snaps)
+                    br = [sn["branches_token_mean"] for sn in snaps if "branches_token_mean" in sn]
+                    brs = [sn["branches_token_std"] for sn in snaps if "branches_token_std" in sn]
+                    pop_info = f"  POP[{snaps[0]['mode']} alive:{alive:.2f} min:{worst:.2f}"
+                    if br:
+                        pop_info += f" branches:{sum(br) / len(br):.2f}±{sum(brs) / len(brs):.2f}"
+                    pop_info += "]"
             elapsed_s = training_ms / 1000.0
             elapsed_min = int(elapsed_s // 60)
             elapsed_sec = elapsed_s % 60
             log0(
-                f"step:{step}/{args.iterations}  val_loss:{val_loss:.4f}  val_bpb:{val_bpb:.4f}  [{('val completo' if val_full else 'val parcial')}]  time:{elapsed_min}m{elapsed_sec:.1f}s  train_ms:{training_ms:.0f}{axon_info}{resonance_info}{pfv_info}"
+                f"step:{step}/{args.iterations}  val_loss:{val_loss:.4f}  val_bpb:{val_bpb:.4f}  [{('val completo' if val_full else 'val parcial')}]  time:{elapsed_min}m{elapsed_sec:.1f}s  train_ms:{training_ms:.0f}{axon_info}{resonance_info}{pfv_info}{pop_info}"
             )
             sync()
             t0 = time.perf_counter()

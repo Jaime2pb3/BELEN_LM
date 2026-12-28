@@ -107,6 +107,8 @@ The default size is about 104M parameters: 14 Soma blocks of width 768, 12 heads
 | `AXON_MODE` | `views` (default), `ach`, `noise` | Which Phase 3 transmits. `noise` is the old axon and is not causal, keep it only for comparison. |
 | `GEOMETRIC_DENDRITE` | `0` (default), `1` | Turns on the geometry of the dendrites, with its own optimizer (`GEO_LR`, `GEO_WD`). |
 | `TTT_ENABLED` | `0` (default), `1` | Score first test time training during validation. **Off by default**: in the first A100 runs it broke the model (see results). |
+| `NEURON_POPULATION` | `0` (default), `1` | Replaces the MLP of each SomaBlock with a population of small neurons, see `docs/population.md`. Experimental, no GPU result yet. |
+| `POP_MODE` | `fixed` (default), `learned`, `adaptive` | How many branches each neuron opens: all, learned once, or per token from P_t. |
 | `LEGACY` | `0` (default), `1` | Brings back the behavior from before the audit. |
 | `ACH_THETA` | default `0.0` | The threshold of the cholinergic gate, measured in standard deviations of its signal and not in raw units. |
 
