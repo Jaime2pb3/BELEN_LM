@@ -15,12 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 ARMS = {
     # ACH_AUTO va explícito en cada brazo: el entorno se hereda y un brazo no debe contaminar a otro.
-    "base": {"AXON_MODE": "views", "GEOMETRIC_DENDRITE": "0", "ACH_AUTO": "0"},
-    "geometry": {"AXON_MODE": "views", "GEOMETRIC_DENDRITE": "1", "ACH_AUTO": "0"},
-    "ach": {"AXON_MODE": "ach", "GEOMETRIC_DENDRITE": "0", "ACH_AUTO": "0"},
-    "ach_geometry": {"AXON_MODE": "ach", "GEOMETRIC_DENDRITE": "1", "ACH_AUTO": "0"},
-    "ach_auto": {"AXON_MODE": "ach", "GEOMETRIC_DENDRITE": "0", "ACH_AUTO": "1"},
-    "legacy": {"LEGACY": "1"},
+    "base": {"AXON_MODE": "views", "GEOMETRIC_DENDRITE": "0", "ACH_AUTO": "0", "NEURON_POPULATION": "0"},
+    "geometry": {"AXON_MODE": "views", "GEOMETRIC_DENDRITE": "1", "ACH_AUTO": "0", "NEURON_POPULATION": "0"},
+    "ach": {"AXON_MODE": "ach", "GEOMETRIC_DENDRITE": "0", "ACH_AUTO": "0", "NEURON_POPULATION": "0"},
+    "ach_geometry": {"AXON_MODE": "ach", "GEOMETRIC_DENDRITE": "1", "ACH_AUTO": "0", "NEURON_POPULATION": "0"},
+    "pop_fixed": {"AXON_MODE": "views", "GEOMETRIC_DENDRITE": "0", "ACH_AUTO": "0", "NEURON_POPULATION": "1", "POP_MODE": "fixed"},
+    "pop_learned": {"AXON_MODE": "views", "GEOMETRIC_DENDRITE": "0", "ACH_AUTO": "0", "NEURON_POPULATION": "1", "POP_MODE": "learned"},
+    "pop_adaptive": {"AXON_MODE": "views", "GEOMETRIC_DENDRITE": "0", "ACH_AUTO": "0", "NEURON_POPULATION": "1", "POP_MODE": "adaptive"},
+    "ach_auto": {"AXON_MODE": "ach", "GEOMETRIC_DENDRITE": "0", "ACH_AUTO": "1", "NEURON_POPULATION": "0"},
+    "legacy": {"LEGACY": "1", "NEURON_POPULATION": "0"},
 }
 
 

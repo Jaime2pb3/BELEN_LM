@@ -116,7 +116,7 @@ class Lion(torch.optim.Optimizer):
 
 def build_param_groups(base_model: "Belen") -> dict:
     emb = [base_model.tok_emb.weight]
-    ctrl = ("resid_mix", "scale", "q_gain")
+    ctrl = ("resid_mix", "scale", "q_gain", "pop_ctrl_")
     matrix = (
         [
             p
@@ -135,6 +135,7 @@ def build_param_groups(base_model: "Belen") -> dict:
         base_model.skip_weights
     ]
     nowd += [p for n, p in base_model.axon.named_parameters() if n == "store_log"]
+    nowd += [p for n, p in base_model.blocks.named_parameters() if "pop_ctrl_" in n]
     geometry = [p for n, p in base_model.dendrite.named_parameters() if n.startswith("geometry.")]
     taken = {id(p) for p in emb + matrix + nowd + geometry}
     scalar = [p for p in base_model.parameters() if id(p) not in taken]
